@@ -1,0 +1,2221 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Calendrier — DIV Protocol</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --primary: #5B47E0;
+    --primary-soft: #ECE9FA;
+    --primary-text: #4634C4;
+    --bg: #F7F6FB;
+    --sidebar-bg: #ECEAF4;
+    --surface: #FFFFFF;
+    --border: #E5E2EE;
+    --border-soft: #EFEDF6;
+    --text: #1A1A2E;
+    --text-secondary: #6B6985;
+    --text-muted: #A8A6BC;
+    --danger: #C16957;
+    --success: #4F8862;
+    /* Event colors */
+    --evt-yellow-bg: #FBF0D9; --evt-yellow-tx: #B68630; --evt-yellow-dot: #E0B85F;
+    --evt-blue-bg: #E6EFFC;   --evt-blue-tx: #5479B5;   --evt-blue-dot: #7AA0D5;
+    --evt-green-bg: #DEEBE0;  --evt-green-tx: #4F8862;  --evt-green-dot: #7AB389;
+    --evt-red-bg: #F9E0DD;    --evt-red-tx: #C16957;    --evt-red-dot: #D58B7E;
+    --evt-purple-bg: #E8E4F4; --evt-purple-tx: #5B47E0; --evt-purple-dot: #7E6CE8;
+
+    --header-h: 60px;
+    --hour-h: 60px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overscroll-behavior: none; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 14px;
+    color: var(--text);
+    background: var(--bg);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+  input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
+  ::selection { background: var(--primary-soft); color: var(--primary-text); }
+
+  /* ===== LAYOUT ===== */
+  .app { display: grid; grid-template-columns: 260px 1fr; height: 100vh; height: 100dvh; transition: grid-template-columns 0.3s cubic-bezier(.4,0,.2,1); }
+  .app.sidebar-collapsed { grid-template-columns: 0 1fr; }
+  .app.sidebar-collapsed .sidebar { transform: translateX(-100%); }
+
+  /* ===== SIDEBAR ===== */
+  .sidebar {
+    background: var(--sidebar-bg);
+    display: flex; flex-direction: column;
+    padding: 16px;
+    border-right: 1px solid var(--border-soft);
+    transition: transform 0.3s cubic-bezier(.4,0,.2,1);
+    overflow-y: auto;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 6px 4px 18px; }
+  .brand-logo {
+    width: 28px; height: 28px; border-radius: 7px;
+    background: linear-gradient(135deg, #FF5A6E, #E83A55);
+    color: white; font-weight: 700; font-size: 12px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .brand-name { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+
+  .new-event-btn {
+    width: 100%; padding: 10px 14px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; font-size: 13.5px; font-weight: 500;
+    color: var(--text);
+    display: flex; align-items: center; gap: 8px;
+    transition: all 0.15s;
+  }
+  .new-event-btn:hover { border-color: var(--primary); color: var(--primary-text); transform: translateY(-1px); box-shadow: 0 2px 8px rgba(91,71,224,.08);}
+  .new-event-btn:active { transform: translateY(0) scale(0.98); }
+  .new-event-btn .plus { font-size: 16px; line-height: 1; transition: transform 0.2s; }
+  .new-event-btn:hover .plus { transform: rotate(90deg); }
+
+  /* Mini Calendar */
+  .mini-cal { margin-top: 22px; padding: 4px 2px; }
+  .mini-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; padding: 0 4px; }
+  .mini-cal-title { font-size: 13.5px; font-weight: 600; transition: opacity 0.2s; }
+  .mini-cal-nav { display: flex; gap: 4px; }
+  .mini-cal-nav button {
+    width: 24px; height: 24px; border-radius: 6px;
+    background: var(--surface); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text-secondary); transition: all 0.15s;
+  }
+  .mini-cal-nav button:hover { background: var(--primary-soft); color: var(--primary-text); border-color: var(--primary-soft); }
+  .mini-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .mini-cal-dow { font-size: 11px; font-weight: 500; color: var(--text-muted); text-align: center; padding: 4px 0; }
+  .mini-cal-day {
+    aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+    font-size: 12px; border-radius: 50%;
+    cursor: pointer; transition: all 0.12s;
+    color: var(--text);
+  }
+  .mini-cal-day:hover { background: var(--primary-soft); }
+  .mini-cal-day.muted { color: var(--text-muted); }
+  .mini-cal-day.today { background: var(--primary); color: white; font-weight: 600; }
+  .mini-cal-day.in-week:not(.today) { background: rgba(91,71,224,0.08); }
+
+  .sidebar-footer { margin-top: auto; padding-top: 16px; }
+  .sidebar-link {
+    width: 100%; padding: 9px 10px; border-radius: 8px;
+    display: flex; align-items: center; gap: 10px;
+    color: var(--text-secondary); font-size: 13.5px;
+    transition: background 0.12s;
+  }
+  .sidebar-link:hover { background: rgba(91,71,224,0.06); color: var(--text); }
+  .sidebar-link svg { width: 16px; height: 16px; }
+  .sidebar-toggle {
+    margin-top: 8px; padding: 8px;
+    color: var(--text-muted); border-radius: 8px;
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px;
+  }
+  .sidebar-toggle:hover { background: rgba(91,71,224,0.06); color: var(--text); }
+
+  /* Filters & Team blocks */
+  .sidebar-section { margin-top: 22px; padding: 4px; }
+  .sidebar-section-title {
+    font-size: 11px; font-weight: 600; color: var(--text-muted);
+    text-transform: uppercase; letter-spacing: 0.05em;
+    padding: 0 4px 8px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .filter-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px 6px; cursor: pointer; border-radius: 6px;
+    font-size: 13px;
+    transition: background 0.12s, opacity 0.18s;
+  }
+  .filter-row:hover { background: rgba(91,71,224,0.05); }
+  .filter-row .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; transition: all 0.18s; }
+  .filter-row.disabled { opacity: 0.4; }
+  .filter-row.disabled .dot { box-shadow: inset 0 0 0 2px var(--border); background: transparent !important; }
+
+  .team-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px 6px; cursor: pointer; border-radius: 6px;
+    font-size: 13px;
+    transition: background 0.12s, opacity 0.18s;
+  }
+  .team-row:hover { background: rgba(91,71,224,0.05); }
+  .team-row.disabled { opacity: 0.45; }
+  .team-row.disabled .team-avatar { filter: grayscale(0.7); }
+  .team-avatar {
+    width: 22px; height: 22px; border-radius: 50%;
+    color: white; font-size: 10px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    transition: filter 0.18s;
+  }
+  .team-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .team-eye { color: var(--text-muted); width: 14px; height: 14px; flex-shrink: 0; }
+
+  /* ===== MAIN ===== */
+  .main { display: flex; flex-direction: column; min-width: 0; }
+
+  /* Topbar */
+  .topbar {
+    height: var(--header-h); padding: 0 24px;
+    display: flex; align-items: center; gap: 16px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border-soft);
+    flex-shrink: 0;
+  }
+  .mobile-menu-btn {
+    display: none;
+    width: 36px; height: 36px; border-radius: 8px;
+    align-items: center; justify-content: center;
+    color: var(--text-secondary);
+    flex-shrink: 0;
+  }
+  .mobile-menu-btn:hover { background: rgba(91,71,224,0.08); }
+
+  .search-wrap { flex: 1; max-width: 720px; position: relative; min-width: 0; }
+  .search {
+    width: 100%; padding: 10px 14px 10px 38px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; font-size: 13.5px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .search:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(91,71,224,0.1); }
+  .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+  .search-shortcut { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; gap: 4px; pointer-events: none; }
+  .kbd { font-size: 10px; font-weight: 500; padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; color: var(--text-muted); background: var(--bg); font-family: inherit; }
+
+  .topbar-spacer { flex: 1; }
+  .icon-btn {
+    width: 36px; height: 36px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text-secondary); transition: background 0.15s;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .icon-btn:hover { background: rgba(91,71,224,0.08); color: var(--text); }
+  .icon-btn .badge-dot { position: absolute; top: 8px; right: 9px; width: 7px; height: 7px; background: var(--primary); border-radius: 50%; border: 2px solid var(--bg); }
+
+  .e2e-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 10px; background: rgba(79,136,98,0.1);
+    border-radius: 20px; font-size: 11.5px; font-weight: 500;
+    color: var(--success);
+    cursor: help;
+    flex-shrink: 0;
+  }
+  .e2e-badge svg { width: 12px; height: 12px; }
+
+  .user-menu {
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px 12px 6px 6px; border-radius: 12px;
+    background: var(--surface); border: 1px solid var(--border);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .user-menu:hover { border-color: var(--primary); }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--primary); display: flex; align-items: center; justify-content: center; color: white; font-weight: 600; font-size: 13px; }
+  .user-info { line-height: 1.25; text-align: left; }
+  .user-name { font-size: 13px; font-weight: 600; }
+  .user-role { font-size: 11px; color: var(--primary-text); }
+
+  /* Calendar header */
+  .cal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 24px 32px 18px;
+    flex-wrap: wrap; gap: 12px;
+  }
+  .cal-title {
+    font-size: 26px; font-weight: 700; letter-spacing: -0.02em;
+    transition: opacity 0.25s;
+  }
+  .cal-title.fading { opacity: 0; }
+  .cal-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .view-switcher {
+    display: flex; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 3px;
+    position: relative;
+  }
+  .view-switcher button {
+    padding: 6px 14px; border-radius: 7px;
+    font-size: 13px; font-weight: 500; color: var(--text-secondary);
+    transition: color 0.25s;
+    position: relative; z-index: 2;
+  }
+  .view-switcher button.active { color: white; }
+  .view-switcher .indicator {
+    position: absolute; top: 3px; bottom: 3px;
+    background: var(--primary);
+    border-radius: 7px;
+    z-index: 1;
+    box-shadow: 0 1px 3px rgba(91,71,224,0.3);
+    transition: left 0.28s cubic-bezier(.4,0,.2,1), width 0.28s cubic-bezier(.4,0,.2,1);
+  }
+  .nav-btn {
+    width: 34px; height: 34px; border-radius: 8px;
+    background: var(--surface); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text-secondary); transition: all 0.15s;
+  }
+  .nav-btn:hover { border-color: var(--primary); color: var(--primary-text); transform: translateY(-1px); }
+  .nav-btn:active { transform: translateY(0) scale(0.96); }
+  .today-btn {
+    padding: 8px 14px; border-radius: 8px;
+    background: var(--surface); border: 1px solid var(--border);
+    font-size: 13px; font-weight: 500; color: var(--text-secondary);
+    transition: all 0.18s;
+    position: relative; overflow: hidden;
+  }
+  .today-btn:hover { border-color: var(--primary); color: var(--primary-text); }
+  .today-btn.pulsing { animation: todayPulse 0.55s ease-out; }
+  @keyframes todayPulse {
+    0% { box-shadow: 0 0 0 0 rgba(91,71,224,0.45); transform: scale(1); }
+    50% { transform: scale(1.04); }
+    100% { box-shadow: 0 0 0 14px rgba(91,71,224,0); transform: scale(1); }
+  }
+
+  /* ===== CALENDAR (WEEK) ===== */
+  .cal-container { flex: 1; overflow: hidden; padding: 0 24px 24px; min-height: 0; }
+  .cal-grid {
+    height: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: 14px;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+  .cal-grid.view-leaving { animation: viewLeave 0.18s ease-in forwards; }
+  .cal-grid.view-entering { animation: viewEnter 0.28s cubic-bezier(.2,.8,.2,1) forwards; }
+  .cal-grid.dir-next.view-entering { animation-name: viewEnterFromRight; }
+  .cal-grid.dir-prev.view-entering { animation-name: viewEnterFromLeft; }
+  @keyframes viewLeave {
+    from { opacity: 1; transform: translateY(0); }
+    to   { opacity: 0; transform: translateY(-6px); }
+  }
+  @keyframes viewEnter {
+    from { opacity: 0; transform: translateY(8px) scale(0.995); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes viewEnterFromRight {
+    from { opacity: 0; transform: translateX(24px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes viewEnterFromLeft {
+    from { opacity: 0; transform: translateX(-24px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+
+  /* Day headers */
+  .day-headers {
+    display: grid; grid-template-columns: 80px repeat(7, 1fr);
+    border-bottom: 1px solid var(--border-soft);
+    flex-shrink: 0; height: 80px;
+  }
+  .day-headers.day-view { grid-template-columns: 80px 1fr; }
+  .tz-cell { display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--text-muted); font-weight: 500; }
+  .day-head {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; padding: 14px 0;
+    border-left: 1px solid var(--border-soft);
+    cursor: pointer; transition: background 0.12s;
+  }
+  .day-head:hover { background: rgba(91,71,224,0.03); }
+  .day-head.today { background: rgba(91,71,224,0.05); }
+  .day-head .dow { font-size: 11px; font-weight: 500; color: var(--text-muted); letter-spacing: 0.05em; }
+  .day-head .dom { font-size: 22px; font-weight: 600; color: var(--text); }
+  .day-head.today .dow, .day-head.today .dom { color: var(--primary); }
+
+  /* Time grid */
+  .time-grid-wrap { flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; }
+  .time-grid {
+    display: grid;
+    grid-template-columns: 80px repeat(7, 1fr);
+    position: relative;
+  }
+  .time-grid.day-view { grid-template-columns: 80px 1fr; }
+  .hour-label-col {
+    grid-column: 1; grid-row: 1/-1;
+    display: grid;
+  }
+  .hour-label {
+    height: var(--hour-h);
+    display: flex; align-items: flex-start; justify-content: center;
+    font-size: 12px; color: var(--text-muted); padding-top: 8px;
+  }
+  .day-cols-wrap {
+    grid-row: 1/-1;
+    display: grid;
+  }
+  .day-col {
+    border-left: 1px solid var(--border-soft);
+    position: relative;
+  }
+  .day-col.today { background: rgba(91,71,224,0.025); }
+  .day-col.weekend { background: rgba(0,0,0,0.012); }
+  .hour-line {
+    position: absolute; left: 0; right: 0;
+    border-top: 1px solid var(--border-soft);
+    pointer-events: none;
+  }
+  .now-indicator {
+    position: absolute; left: 0; right: 0; height: 2px;
+    background: var(--danger); z-index: 5; pointer-events: none;
+  }
+  .now-indicator::before {
+    content: ''; position: absolute; left: -5px; top: -4px;
+    width: 10px; height: 10px; background: var(--danger); border-radius: 50%;
+  }
+
+  /* Events */
+  .event {
+    position: absolute;
+    border-radius: 8px; padding: 6px 8px;
+    font-size: 11.5px; line-height: 1.35;
+    cursor: grab; overflow: hidden;
+    transition: box-shadow 0.15s, transform 0.15s;
+    user-select: none;
+    z-index: 2;
+    animation: eventPop 0.32s cubic-bezier(.2,.8,.2,1.2);
+  }
+  @keyframes eventPop {
+    0%   { opacity: 0; transform: scale(0.85); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  .event.no-anim { animation: none; }
+  .event:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.08); z-index: 3; transform: translateY(-1px); }
+  .event.dragging { opacity: 0.65; cursor: grabbing; transform: scale(1.02); z-index: 10; box-shadow: 0 8px 24px rgba(0,0,0,0.18); }
+  .event-time { font-weight: 500; opacity: 0.85; font-size: 10.5px; }
+  .event-title { font-weight: 600; margin-top: 1px; word-break: break-word; }
+  .event-resize-handle {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 6px;
+    cursor: ns-resize;
+  }
+  .event-resize-handle::after {
+    content: ''; display: block; width: 24px; height: 3px;
+    background: currentColor; opacity: 0.3; border-radius: 2px;
+    margin: 1px auto;
+  }
+  .event.color-yellow { background: var(--evt-yellow-bg); color: var(--evt-yellow-tx); }
+  .event.color-blue   { background: var(--evt-blue-bg);   color: var(--evt-blue-tx); }
+  .event.color-green  { background: var(--evt-green-bg);  color: var(--evt-green-tx); }
+  .event.color-red    { background: var(--evt-red-bg);    color: var(--evt-red-tx); }
+  .event.color-purple { background: var(--evt-purple-bg); color: var(--evt-purple-tx); }
+
+  /* Teammate events: striped + read-only */
+  .event.is-team {
+    cursor: pointer;
+    background-image: repeating-linear-gradient(
+      135deg,
+      transparent 0px, transparent 5px,
+      rgba(255,255,255,0.55) 5px, rgba(255,255,255,0.55) 7px
+    );
+    opacity: 0.85;
+  }
+  .event.is-team .event-title { font-weight: 500; }
+  .event-team-avatar {
+    position: absolute; top: 4px; right: 4px;
+    width: 16px; height: 16px; border-radius: 50%;
+    color: white; font-size: 9px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 0 1.5px rgba(255,255,255,0.9);
+  }
+  .event-lock { display: inline-flex; vertical-align: middle; margin-right: 3px; opacity: 0.7; }
+  .event-lock svg { width: 9px; height: 9px; }
+
+  /* Drag selection */
+  .drag-selection {
+    position: absolute; left: 4px; right: 4px;
+    background: rgba(91,71,224,0.18);
+    border: 1.5px dashed var(--primary);
+    border-radius: 8px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* ===== MONTH VIEW ===== */
+  .month-grid {
+    flex: 1; min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    grid-template-rows: 32px repeat(6, 1fr);
+    overflow: hidden;
+  }
+  .month-dow {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 500; color: var(--text-muted);
+    border-bottom: 1px solid var(--border-soft);
+    letter-spacing: 0.05em;
+  }
+  .month-cell {
+    border-top: 1px solid var(--border-soft);
+    border-left: 1px solid var(--border-soft);
+    padding: 4px; cursor: pointer;
+    overflow: hidden; min-height: 0;
+    display: flex; flex-direction: column; gap: 2px;
+    transition: background 0.12s;
+  }
+  .month-cell:first-child { border-left: none; }
+  .month-cell:hover { background: rgba(91,71,224,0.03); }
+  .month-cell.muted { background: rgba(0,0,0,0.012); }
+  .month-cell.today-cell { background: rgba(91,71,224,0.05); }
+  .month-cell.weekend { background: rgba(0,0,0,0.012); }
+  .month-cell.muted .num { color: var(--text-muted); }
+  .month-num-wrap { padding: 2px; }
+  .month-num {
+    font-size: 12px; font-weight: 500; color: var(--text);
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 22px; height: 22px; padding: 0 4px;
+    border-radius: 11px;
+  }
+  .month-cell.today-cell .month-num { background: var(--primary); color: white; }
+  .month-events { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
+  .month-event {
+    font-size: 10.5px; padding: 2px 6px; border-radius: 4px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-weight: 500; flex-shrink: 0;
+    animation: eventPop 0.3s cubic-bezier(.2,.8,.2,1.2);
+  }
+  .month-event.is-team {
+    background-image: repeating-linear-gradient(
+      135deg,
+      transparent 0px, transparent 4px,
+      rgba(255,255,255,0.5) 4px, rgba(255,255,255,0.5) 6px
+    );
+  }
+  .month-more { font-size: 10.5px; color: var(--text-muted); padding: 2px 4px; flex-shrink: 0; }
+
+  /* ===== MODAL ===== */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(20, 18, 40, 0.4);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center;
+    z-index: 100; padding: 24px;
+  }
+  .modal-overlay.open { display: flex; animation: overlayIn 0.2s; }
+  @keyframes overlayIn { from {opacity: 0;} to {opacity: 1;} }
+  .modal {
+    background: var(--surface); border-radius: 16px;
+    width: 100%; max-width: 540px; max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 60px rgba(20,18,40,0.25);
+    animation: modalIn 0.28s cubic-bezier(.2,.8,.2,1.05);
+  }
+  @keyframes modalIn { from { opacity: 0; transform: scale(0.94) translateY(12px);} to { opacity: 1; transform: scale(1) translateY(0);} }
+  .modal-header {
+    padding: 20px 24px; border-bottom: 1px solid var(--border-soft);
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; background: var(--surface); z-index: 2;
+  }
+  .modal-title { font-size: 16px; font-weight: 600; }
+  .modal-close {
+    width: 32px; height: 32px; border-radius: 8px;
+    color: var(--text-muted);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .modal-close:hover { background: var(--bg); color: var(--text); }
+  .modal-body { padding: 20px 24px; }
+  .modal-footer {
+    padding: 16px 24px; border-top: 1px solid var(--border-soft);
+    display: flex; gap: 10px; justify-content: flex-end;
+    position: sticky; bottom: 0; background: var(--surface);
+    flex-wrap: wrap;
+  }
+  .modal-footer .left { margin-right: auto; }
+
+  .field { margin-bottom: 14px; }
+  .field-label { font-size: 12px; font-weight: 500; color: var(--text-secondary); margin-bottom: 6px; display: block; }
+  .field-input, .field-select, .field-textarea {
+    width: 100%; padding: 9px 12px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; font-size: 13.5px;
+    transition: border-color 0.12s, box-shadow 0.12s;
+  }
+  .field-input:focus, .field-select:focus, .field-textarea:focus {
+    outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(91,71,224,0.1);
+  }
+  .field-textarea { min-height: 70px; resize: vertical; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* === Category picker (NEW: clearer cards) === */
+  .category-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  }
+  .category-card {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px; border-radius: 8px;
+    background: var(--bg); border: 1.5px solid transparent;
+    cursor: pointer; text-align: left;
+    transition: all 0.15s;
+    width: 100%;
+  }
+  .category-card:hover { background: var(--primary-soft); }
+  .category-card .cat-dot {
+    width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0;
+  }
+  .category-card .cat-info { flex: 1; min-width: 0; }
+  .category-card .cat-label { font-size: 13px; font-weight: 600; line-height: 1.2; }
+  .category-card .cat-desc { font-size: 11px; color: var(--text-muted); margin-top: 1px; line-height: 1.2; }
+  .category-card.selected {
+    background: var(--primary-soft);
+    border-color: var(--primary);
+  }
+  .category-card.selected .cat-label { color: var(--primary-text); }
+  .category-card .check {
+    width: 16px; height: 16px; opacity: 0; color: var(--primary);
+    transition: opacity 0.15s;
+    flex-shrink: 0;
+  }
+  .category-card.selected .check { opacity: 1; }
+
+  .invitees-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .invitee {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 10px; background: var(--bg); border-radius: 8px;
+    font-size: 13px;
+    flex-wrap: wrap;
+  }
+  .invitee-mini-avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: white; font-size: 10px; display: flex; align-items: center; justify-content: center; font-weight: 600; flex-shrink: 0; }
+  .invitee-mail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .invitee-status {
+    font-size: 11px; padding: 2px 8px; border-radius: 10px;
+    background: var(--surface); color: var(--text-muted); font-weight: 500;
+  }
+  .invitee-status.accepted { background: rgba(79,136,98,0.12); color: var(--success); }
+  .invitee-status.declined { background: rgba(193,105,87,0.12); color: var(--danger); }
+  .invitee-remove { color: var(--text-muted); padding: 2px 4px; }
+  .invitee-remove:hover { color: var(--danger); }
+
+  .invitee-add { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .invitee-add input { flex: 1; min-width: 140px; }
+  .invitee-add select { width: 110px; }
+
+  .btn {
+    padding: 9px 16px; border-radius: 8px; font-size: 13px; font-weight: 500;
+    transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-primary:hover { background: var(--primary-text); transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0) scale(0.97); }
+  .btn-secondary { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--primary); color: var(--primary-text); }
+  .btn-danger { background: rgba(193,105,87,0.1); color: var(--danger); }
+  .btn-danger:hover { background: var(--danger); color: white; }
+  .btn-ghost { color: var(--text-secondary); }
+  .btn-ghost:hover { background: var(--bg); color: var(--text); }
+
+  .secure-link-row {
+    margin-top: 8px; padding: 10px;
+    background: linear-gradient(180deg, rgba(91,71,224,0.05), rgba(91,71,224,0.02));
+    border: 1px dashed rgba(91,71,224,0.3);
+    border-radius: 8px;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .secure-link-row .secure-link-text { flex: 1; min-width: 120px; font-family: 'SF Mono', Menlo, monospace; font-size: 11px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .reminders-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .reminder-chip {
+    padding: 4px 10px; background: var(--primary-soft); color: var(--primary-text);
+    border-radius: 12px; font-size: 11.5px; font-weight: 500;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .reminder-chip button { color: inherit; padding: 0; line-height: 1; }
+  .reminder-add { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+  .reminder-add select { flex: 1; min-width: 120px; }
+
+  /* ===== POPOVER ===== */
+  .popover {
+    position: absolute; top: calc(var(--header-h) - 4px); right: 24px;
+    width: 340px; max-height: 480px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(20,18,40,0.12);
+    z-index: 50; display: none;
+    flex-direction: column;
+    animation: popIn 0.22s cubic-bezier(.2,.8,.2,1);
+  }
+  @keyframes popIn { from { opacity: 0; transform: translateY(-8px) scale(0.97);} to { opacity: 1; transform: translateY(0) scale(1);} }
+  .popover.open { display: flex; }
+  .popover-header { padding: 14px 16px; border-bottom: 1px solid var(--border-soft); display: flex; align-items: center; justify-content: space-between; }
+  .popover-title { font-size: 14px; font-weight: 600; }
+  .popover-body { padding: 8px; overflow-y: auto; }
+  .notif {
+    padding: 10px 12px; border-radius: 8px; cursor: pointer;
+    display: flex; gap: 10px;
+    transition: background 0.12s;
+  }
+  .notif:hover { background: var(--bg); }
+  .notif-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); margin-top: 6px; flex-shrink: 0; }
+  .notif-dot.read { background: transparent; }
+  .notif-content { flex: 1; }
+  .notif-text { font-size: 13px; line-height: 1.4; }
+  .notif-time { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+
+  .apps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px; }
+  .app-tile {
+    aspect-ratio: 1; padding: 12px 8px;
+    border-radius: 10px; background: var(--bg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .app-tile:hover { background: var(--primary-soft); transform: translateY(-2px); }
+  .app-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 13px; }
+  .app-name { font-size: 11px; font-weight: 500; color: var(--text-secondary); }
+
+  /* Audit log */
+  .audit-list { display: flex; flex-direction: column; gap: 2px; }
+  .audit-item {
+    display: flex; gap: 10px; padding: 10px 12px; border-radius: 8px;
+    transition: background 0.12s;
+  }
+  .audit-item:hover { background: var(--bg); }
+  .audit-icon-wrap { width: 30px; height: 30px; border-radius: 8px; background: var(--primary-soft); display: flex; align-items: center; justify-content: center; color: var(--primary-text); flex-shrink: 0; }
+  .audit-text { flex: 1; font-size: 13px; line-height: 1.4; }
+  .audit-time { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  /* ===== TOAST ===== */
+  #toasts {
+    position: fixed; bottom: 24px; right: 24px;
+    display: flex; flex-direction: column; gap: 8px;
+    z-index: 200;
+    max-width: calc(100vw - 48px);
+  }
+  .toast {
+    padding: 12px 16px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(20,18,40,0.12);
+    font-size: 13px; min-width: 240px;
+    display: flex; align-items: center; gap: 10px;
+    animation: toastIn 0.3s cubic-bezier(.2,.8,.2,1.1);
+  }
+  .toast.success { border-left: 3px solid var(--success); }
+  .toast.error { border-left: 3px solid var(--danger); }
+  .toast.info { border-left: 3px solid var(--primary); }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(20px) scale(0.95);} to { opacity: 1; transform: translateX(0) scale(1);} }
+  .toast.removing { animation: toastOut 0.2s ease-in forwards; }
+  @keyframes toastOut { to { opacity: 0; transform: translateX(20px);} }
+
+  /* Search results */
+  .search-results {
+    position: absolute; top: calc(100% + 6px); left: 0; right: 0;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; box-shadow: 0 12px 32px rgba(20,18,40,0.12);
+    max-height: 320px; overflow-y: auto;
+    display: none; z-index: 30;
+  }
+  .search-results.open { display: block; animation: popIn 0.18s; }
+  .search-result {
+    padding: 10px 14px; cursor: pointer;
+    display: flex; align-items: center; gap: 10px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .search-result:last-child { border-bottom: none; }
+  .search-result:hover { background: var(--bg); }
+  .search-result-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .search-result-info { flex: 1; min-width: 0; }
+  .search-result-title { font-size: 13px; font-weight: 500; }
+  .search-result-meta { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+  .search-empty { padding: 20px; text-align: center; color: var(--text-muted); font-size: 13px; }
+
+  /* Right-click context menu */
+  .context-menu {
+    position: fixed; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(20,18,40,0.15);
+    padding: 4px; z-index: 80;
+    min-width: 180px;
+    display: none;
+  }
+  .context-menu.open { display: block; animation: popIn 0.16s; }
+  .context-menu-item {
+    width: 100%; padding: 8px 12px;
+    text-align: left; font-size: 13px; border-radius: 6px;
+    display: flex; align-items: center; gap: 10px;
+    color: var(--text);
+  }
+  .context-menu-item:hover { background: var(--bg); }
+  .context-menu-item.danger { color: var(--danger); }
+  .context-menu-divider { height: 1px; background: var(--border-soft); margin: 4px 0; }
+
+  /* Tooltip */
+  .tooltip {
+    position: fixed; padding: 6px 10px;
+    background: var(--text); color: white;
+    border-radius: 6px; font-size: 11.5px;
+    pointer-events: none; z-index: 300;
+    opacity: 0; transition: opacity 0.15s;
+    max-width: 240px;
+  }
+  .tooltip.visible { opacity: 1; }
+
+  /* Sidebar overlay (mobile) */
+  .sidebar-backdrop {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(20,18,40,0.35);
+    z-index: 90;
+    opacity: 0; transition: opacity 0.25s;
+  }
+  .sidebar-backdrop.visible { display: block; opacity: 1; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  /* ====================================================== */
+  /* RESPONSIVE                                              */
+  /* ====================================================== */
+  @media (max-width: 1100px) {
+    .cal-header { padding: 18px 20px 14px; }
+    .cal-container { padding: 0 16px 16px; }
+    .cal-title { font-size: 22px; }
+    .day-headers { grid-template-columns: 56px repeat(7, 1fr); }
+    .time-grid { grid-template-columns: 56px repeat(7, 1fr); }
+    .time-grid.day-view, .day-headers.day-view { grid-template-columns: 56px 1fr; }
+    .hour-label { font-size: 11px; }
+  }
+
+  @media (max-width: 880px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar {
+      position: fixed; top: 0; bottom: 0; left: 0;
+      width: 280px; z-index: 95;
+      transform: translateX(-100%);
+      box-shadow: 0 12px 32px rgba(20,18,40,0.18);
+    }
+    .sidebar.open { transform: translateX(0); }
+    .app.sidebar-collapsed .sidebar { transform: translateX(-100%); }
+    .mobile-menu-btn { display: flex; }
+    .topbar { padding: 0 16px; gap: 10px; }
+    .search-shortcut { display: none; }
+    .e2e-badge { display: none; }
+    .user-menu { padding: 4px; gap: 0; }
+    .user-info { display: none; }
+    .cal-header { padding: 14px 16px 10px; gap: 10px; }
+    .cal-title { font-size: 18px; flex: 1; min-width: 100%; }
+    .today-btn { padding: 6px 10px; font-size: 12px; }
+    .view-switcher button { padding: 5px 10px; font-size: 12px; }
+    .nav-btn { width: 30px; height: 30px; }
+    .popover { right: 12px; left: 12px; width: auto; }
+  }
+
+  @media (max-width: 640px) {
+    /* On mobile, collapse week view to better fit */
+    .day-headers .day-head .dow { font-size: 10px; }
+    .day-headers .day-head .dom { font-size: 16px; }
+    .event { padding: 4px 6px; font-size: 10.5px; }
+    .event-time { font-size: 9.5px; }
+    .modal-overlay { padding: 0; align-items: flex-end; }
+    .modal {
+      max-width: 100%; max-height: 96vh;
+      border-radius: 16px 16px 0 0;
+      animation: modalInMobile 0.3s cubic-bezier(.2,.8,.2,1.05);
+    }
+    @keyframes modalInMobile {
+      from { transform: translateY(100%);}
+      to { transform: translateY(0);}
+    }
+    .field-row { grid-template-columns: 1fr; }
+    .category-grid { grid-template-columns: 1fr; }
+    .month-cell { padding: 2px; }
+    .month-event { font-size: 9px; padding: 1px 4px; }
+    .month-num { min-width: 18px; height: 18px; font-size: 11px; }
+    .cal-container { padding: 0 8px 8px; }
+    .cal-grid { border-radius: 10px; }
+    #toasts { right: 12px; left: 12px; bottom: 12px; }
+    .toast { min-width: 0; width: 100%; }
+  }
+
+  @media (max-width: 480px) {
+    /* In week view, show only 3 days at a time on very small screens */
+    .day-headers.responsive-3 { grid-template-columns: 50px repeat(3, 1fr); }
+    .time-grid.responsive-3 { grid-template-columns: 50px repeat(3, 1fr); }
+    .day-cols-wrap.responsive-3 { grid-template-columns: repeat(3, 1fr); }
+  }
+
+  @media (hover: none) and (pointer: coarse) {
+    /* Touch devices: bigger hit targets */
+    .icon-btn, .nav-btn { width: 40px; height: 40px; }
+    .event { padding: 7px 9px; }
+    .event-resize-handle { height: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+  <!-- ============= SIDEBAR ============= -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-logo">31</div>
+      <div class="brand-name">Calendrier</div>
+    </div>
+    <button class="new-event-btn" id="newEventBtn">
+      <span class="plus">+</span> Nouvel événement
+    </button>
+
+    <div class="mini-cal">
+      <div class="mini-cal-head">
+        <div class="mini-cal-title" id="miniCalTitle">Mars 2026</div>
+        <div class="mini-cal-nav">
+          <button id="miniPrev" aria-label="Mois précédent"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+          <button id="miniNext" aria-label="Mois suivant"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg></button>
+        </div>
+      </div>
+      <div class="mini-cal-grid" id="miniCalGrid"></div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-section-title">Catégories</div>
+      <div id="filtersList"></div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-section-title">
+        <span>Mon équipe</span>
+        <span style="text-transform:none;font-weight:500;color:var(--text-muted);font-size:10px" data-tip="Affiche les disponibilités de vos collègues. Vous ne voyez que leurs créneaux occupés, pas le contenu chiffré.">ⓘ</span>
+      </div>
+      <div id="teamList"></div>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="sidebar-link" id="settingsBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Paramètres
+      </button>
+      <button class="sidebar-link" id="auditBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        Journal d'audit
+      </button>
+      <button class="sidebar-link" id="supportBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        Support
+      </button>
+      <button class="sidebar-toggle" id="sidebarToggle" aria-label="Réduire le panneau">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ============= MAIN ============= -->
+  <main class="main">
+    <header class="topbar">
+      <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <div class="search-wrap">
+        <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input class="search" id="searchInput" placeholder="Explorer vos fichiers et dossiers" />
+        <div class="search-shortcut"><span class="kbd">Ctrl</span><span class="kbd">F</span></div>
+        <div class="search-results" id="searchResults"></div>
+      </div>
+      <div class="topbar-spacer"></div>
+      <div class="e2e-badge" data-tip="Tous vos événements sont chiffrés de bout en bout. Ni DIV ni personne d'autre que vous et vos invités ne peut les lire.">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        Chiffré E2E
+      </div>
+      <button class="icon-btn" id="appsBtn" aria-label="Applications">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      </button>
+      <button class="icon-btn" id="notifBtn" aria-label="Notifications">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span class="badge-dot"></span>
+      </button>
+      <div class="user-menu">
+        <div class="avatar">JD</div>
+        <div class="user-info">
+          <div class="user-name">Jean Dupont</div>
+          <div class="user-role">Super Administrateur</div>
+        </div>
+      </div>
+    </header>
+
+    <div class="cal-header">
+      <div class="cal-title" id="calTitle">Mars 2026</div>
+      <div class="cal-controls">
+        <button class="today-btn" id="todayBtn">Aujourd'hui</button>
+        <div class="view-switcher" id="viewSwitcher">
+          <div class="indicator" id="viewIndicator"></div>
+          <button data-view="month">Mois</button>
+          <button data-view="week" class="active">Semaine</button>
+          <button data-view="day">Jour</button>
+        </div>
+        <button class="nav-btn" id="prevBtn" aria-label="Précédent"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+        <button class="nav-btn" id="nextBtn" aria-label="Suivant"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg></button>
+      </div>
+    </div>
+
+    <div class="cal-container">
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+  </main>
+</div>
+
+<!-- ============= POPOVERS ============= -->
+<div class="popover" id="notifPopover" style="right: 80px;">
+  <div class="popover-header">
+    <div class="popover-title">Notifications</div>
+    <button class="modal-close" data-close-popover><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+  </div>
+  <div class="popover-body" id="notifList"></div>
+</div>
+
+<div class="popover" id="appsPopover" style="right: 120px;">
+  <div class="popover-header">
+    <div class="popover-title">Applications DIV</div>
+    <button class="modal-close" data-close-popover><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+  </div>
+  <div class="apps-grid">
+    <div class="app-tile"><div class="app-icon" style="background:#FF5A6E">31</div><div class="app-name">Calendrier</div></div>
+    <div class="app-tile"><div class="app-icon" style="background:#5B47E0">📁</div><div class="app-name">Drive</div></div>
+    <div class="app-tile"><div class="app-icon" style="background:#4F8862">✉</div><div class="app-name">Mail</div></div>
+    <div class="app-tile"><div class="app-icon" style="background:#5479B5">💬</div><div class="app-name">Messages</div></div>
+    <div class="app-tile"><div class="app-icon" style="background:#B68630">📝</div><div class="app-name">Notes</div></div>
+    <div class="app-tile"><div class="app-icon" style="background:#C16957">🛡</div><div class="app-name">Coffre</div></div>
+  </div>
+</div>
+
+<!-- ============= MODALS ============= -->
+<div class="modal-overlay" id="eventModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="eventModalTitle">Nouvel événement</div>
+      <button class="modal-close" data-close-modal><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label class="field-label">Titre</label>
+        <input class="field-input" id="evtTitle" placeholder="Ajouter un titre" />
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label class="field-label">Date</label>
+          <input class="field-input" id="evtDate" type="date" />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label class="field-label">Début</label>
+            <input class="field-input" id="evtStart" type="time" />
+          </div>
+          <div class="field">
+            <label class="field-label">Fin</label>
+            <input class="field-input" id="evtEnd" type="time" />
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label">Catégorie</label>
+        <div class="category-grid" id="evtCategoryGrid"></div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label class="field-label">Récurrence</label>
+          <select class="field-select" id="evtRecurrence">
+            <option value="none">Ne se répète pas</option>
+            <option value="daily">Tous les jours</option>
+            <option value="weekly">Toutes les semaines</option>
+            <option value="biweekly">Toutes les 2 semaines</option>
+            <option value="monthly">Tous les mois</option>
+            <option value="yearly">Tous les ans</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label">Confidentialité</label>
+          <select class="field-select" id="evtPrivacy">
+            <option value="internal">Interne</option>
+            <option value="confidential">Confidentiel</option>
+            <option value="secret">Secret professionnel</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label class="field-label">Lieu / lien visio</label>
+        <input class="field-input" id="evtLocation" placeholder="Cabinet, adresse, ou https://meet.divprotocol.com/..." />
+      </div>
+      <div class="field">
+        <label class="field-label">Description</label>
+        <textarea class="field-textarea" id="evtDescription" placeholder="Ajouter une description (chiffrée localement)"></textarea>
+      </div>
+      <div class="field">
+        <label class="field-label">Rappels</label>
+        <div class="reminders-list" id="evtReminders"></div>
+        <div class="reminder-add">
+          <select class="field-select" id="evtReminderSelect">
+            <option value="5">5 minutes avant</option>
+            <option value="15">15 minutes avant</option>
+            <option value="30">30 minutes avant</option>
+            <option value="60">1 heure avant</option>
+            <option value="1440">1 jour avant</option>
+          </select>
+          <button class="btn btn-secondary" id="evtAddReminder" type="button">+ Ajouter</button>
+        </div>
+      </div>
+      <div class="field">
+        <label class="field-label">Invités</label>
+        <div class="invitees-list" id="evtInvitees"></div>
+        <div class="invitee-add">
+          <input class="field-input" id="evtInviteeMail" placeholder="email@cabinet.fr" type="email" />
+          <select class="field-select" id="evtInviteePerm">
+            <option value="read">Lecture</option>
+            <option value="edit">Édition</option>
+          </select>
+          <button class="btn btn-secondary" id="evtAddInvitee" type="button">+</button>
+        </div>
+        <div class="secure-link-row">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--primary-text)" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <div class="secure-link-text" id="evtSecureLink">Aucun lien généré</div>
+          <button class="btn btn-secondary" id="evtGenLink" type="button">Générer</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-danger left" id="evtDeleteBtn" style="display:none">Supprimer</button>
+      <button class="btn btn-ghost" data-close-modal>Annuler</button>
+      <button class="btn btn-primary" id="evtSaveBtn">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="auditModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Journal d'audit</div>
+      <button class="modal-close" data-close-modal><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="audit-list" id="auditList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Paramètres</div>
+      <button class="modal-close" data-close-modal><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label class="field-label">Premier jour de la semaine</label>
+        <select class="field-select" id="setFirstDay">
+          <option value="1">Lundi</option>
+          <option value="0">Dimanche</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="field-label">Format de l'heure</label>
+        <select class="field-select" id="setTimeFormat">
+          <option value="24">24 heures</option>
+          <option value="12">12 heures (AM/PM)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="field-label">Verrouillage automatique</label>
+        <select class="field-select" id="setAutoLock">
+          <option value="0">Désactivé</option>
+          <option value="5">Après 5 minutes</option>
+          <option value="15" selected>Après 15 minutes</option>
+          <option value="60">Après 1 heure</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="field-label">Hébergement</label>
+        <input class="field-input" value="🇫🇷 France · Datacenter souverain · RGPD" disabled />
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" data-close-modal>Fermer</button>
+      <button class="btn btn-primary" id="setSaveBtn">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="teamEventModal">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <div class="modal-title">Disponibilité d'un collègue</div>
+      <button class="modal-close" data-close-modal><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body" id="teamEventBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" data-close-modal>Fermer</button>
+      <button class="btn btn-primary" id="teamProposeBtn">Proposer un créneau</button>
+    </div>
+  </div>
+</div>
+
+<!-- Context menu -->
+<div class="context-menu" id="contextMenu">
+  <button class="context-menu-item" id="ctxEdit"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>Modifier</button>
+  <button class="context-menu-item" id="ctxDuplicate"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Dupliquer</button>
+  <button class="context-menu-item" id="ctxLink"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Copier lien chiffré</button>
+  <div class="context-menu-divider"></div>
+  <button class="context-menu-item danger" id="ctxDelete"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L5 6"/></svg>Supprimer</button>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+<div id="toasts"></div>
+
+<script>
+// ============================================================
+// CATEGORIES
+// ============================================================
+const CATEGORIES = {
+  yellow: { label: 'Client',    desc: 'RDV avec un client',    dot: 'var(--evt-yellow-dot)' },
+  blue:   { label: 'Interne',   desc: 'Réunion d\'équipe',     dot: 'var(--evt-blue-dot)' },
+  green:  { label: 'Audience',  desc: 'Palais / tribunal',     dot: 'var(--evt-green-dot)' },
+  red:    { label: 'Urgent',    desc: 'Priorité haute',         dot: 'var(--evt-red-dot)' },
+  purple: { label: 'Personnel', desc: 'Hors travail',           dot: 'var(--evt-purple-dot)' },
+};
+
+const TEAM = [
+  { id: 't1', name: 'Marie Lambert',   role: 'Juriste',     initials: 'ML', color: '#7AA0D5' },
+  { id: 't2', name: 'Thomas Bernard',  role: 'Associé',     initials: 'TB', color: '#7AB389' },
+  { id: 't3', name: 'Sophie Garcia',   role: 'Assistante',  initials: 'SG', color: '#D58B7E' },
+];
+
+const MONTHS_FR = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+const DAYS_FR = ['LUN','MAR','MER','JEU','VEN','SAM','DIM'];
+const DAYS_FR_LONG = ['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+const MINI_DOW = ['L','M','M','J','V','S','D'];
+
+const TODAY = new Date(2026, 2, 17);
+
+let state = {
+  view: 'week',
+  cursor: new Date(2026, 2, 17),
+  miniCursor: new Date(2026, 2, 17),
+  events: [
+    { id: 'e1', owner: 'me', title: 'Refonte UI/UX',          date: '2026-03-16', start: '08:00', end: '09:00', color: 'yellow', recurrence: 'none', privacy: 'internal', location: '', description: '', reminders: [15], invitees: [] },
+    { id: 'e2', owner: 'me', title: 'Refonte UI/UX',          date: '2026-03-17', start: '09:00', end: '10:00', color: 'blue',   recurrence: 'none', privacy: 'internal', location: '', description: '', reminders: [15], invitees: [] },
+    { id: 'e3', owner: 'me', title: 'Refonte UI/UX',          date: '2026-03-18', start: '09:00', end: '18:00', color: 'green',  recurrence: 'none', privacy: 'internal', location: '', description: '', reminders: [15], invitees: [] },
+    { id: 'e4', owner: 'me', title: 'Refonte UI/UX',          date: '2026-03-18', start: '09:00', end: '11:30', color: 'blue',   recurrence: 'none', privacy: 'internal', location: '', description: '', reminders: [15], invitees: [] },
+    { id: 'e5', owner: 'me', title: 'Refonte UI/UX',          date: '2026-03-19', start: '10:00', end: '12:00', color: 'red',    recurrence: 'none', privacy: 'confidential', location: '', description: '', reminders: [15], invitees: [] },
+    { id: 'e6', owner: 'me', title: 'Refonte UI/UX',          date: '2026-03-19', start: '13:00', end: '14:00', color: 'yellow', recurrence: 'none', privacy: 'internal', location: '', description: '', reminders: [15], invitees: [] },
+    // Team events (read-only, only times visible) - shown only when team toggle is on
+    { id: 't1-1', owner: 't1', title: 'Audience préparatoire', date: '2026-03-17', start: '14:00', end: '16:00', color: 'green' },
+    { id: 't1-2', owner: 't1', title: 'RDV client',            date: '2026-03-18', start: '10:00', end: '11:00', color: 'yellow' },
+    { id: 't2-1', owner: 't2', title: 'Comité',                date: '2026-03-16', start: '14:00', end: '15:30', color: 'blue' },
+    { id: 't2-2', owner: 't2', title: 'Plaidoirie',            date: '2026-03-19', start: '09:00', end: '10:30', color: 'green' },
+    { id: 't3-1', owner: 't3', title: 'Préparation dossier',   date: '2026-03-17', start: '10:30', end: '12:00', color: 'red' },
+    { id: 't3-2', owner: 't3', title: 'Indisponible',          date: '2026-03-20', start: '09:00', end: '12:00', color: 'red' },
+  ],
+  filters: { yellow: true, blue: true, green: true, red: true, purple: true },
+  team: { t1: false, t2: false, t3: false },
+  notifications: [
+    { id: 'n1', text: 'Maître Bernard a accepté votre invitation à "Audience commerciale".', time: 'il y a 12 min', read: false },
+    { id: 'n2', text: 'Rappel : "Refonte UI/UX" commence dans 15 minutes.', time: 'il y a 1 h', read: false },
+    { id: 'n3', text: 'Nouveau partage chiffré reçu de cabinet@martin-associes.fr.', time: 'il y a 3 h', read: true },
+  ],
+  audit: [
+    { icon: 'create', text: 'Vous avez créé "Refonte UI/UX" (mardi 17 mars, 09:00).', time: 'aujourd\'hui · 08:42' },
+    { icon: 'view', text: 'Maître Bernard a consulté l\'événement "Refonte UI/UX".', time: 'hier · 18:21' },
+    { icon: 'share', text: 'Lien chiffré généré pour cabinet@martin-associes.fr (expire dans 7j).', time: 'hier · 14:05' },
+    { icon: 'edit', text: 'Vous avez déplacé "Refonte UI/UX" du 17 au 18 mars.', time: '14 mars · 10:33' },
+  ],
+  selectedEventId: null,
+  draftEvent: null,
+  prevView: 'week',
+  navDir: 0, // -1 prev, +1 next, 0 none
+};
+
+// ============================================================
+// UTILS
+// ============================================================
+const $ = sel => document.querySelector(sel);
+const $$ = sel => document.querySelectorAll(sel);
+const pad = n => String(n).padStart(2, '0');
+const fmtDate = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseDate = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d); };
+const sameDay = (a,b) => a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
+const minutesFromTime = t => { const [h,m] = t.split(':').map(Number); return h*60+m; };
+const timeFromMinutes = m => `${pad(Math.floor(m/60))}:${pad(m%60)}`;
+function startOfWeek(d) { const x = new Date(d); const dow = (x.getDay()+6)%7; x.setDate(x.getDate()-dow); x.setHours(0,0,0,0); return x; }
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate()+n); return x; }
+function uid() { return 'e'+Math.random().toString(36).slice(2,10); }
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+const HOUR_HEIGHT = 60;
+const START_HOUR = 8;
+const END_HOUR = 22;
+const HOURS = Array.from({length: END_HOUR-START_HOUR}, (_,i) => START_HOUR+i);
+
+// ============================================================
+// EVENT VISIBILITY
+// ============================================================
+function visibleEvents() {
+  return state.events.filter(e => {
+    if (e.owner === 'me') return state.filters[e.color];
+    return state.team[e.owner];
+  });
+}
+
+function getOwner(evt) {
+  if (evt.owner === 'me') return null;
+  return TEAM.find(t => t.id === evt.owner);
+}
+
+// ============================================================
+// SIDE-BY-SIDE LAYOUT ALGORITHM
+// ============================================================
+function layoutDayEvents(events) {
+  // Returns Map<eventId, {col, total}>
+  const sorted = [...events].sort((a,b) => {
+    const sa = minutesFromTime(a.start), sb = minutesFromTime(b.start);
+    if (sa !== sb) return sa - sb;
+    return minutesFromTime(b.end) - minutesFromTime(a.end);
+  });
+  const layout = new Map();
+  let cluster = [];
+  let clusterEndMax = 0;
+
+  function flush() {
+    if (!cluster.length) return;
+    const cols = [];
+    for (const evt of cluster) {
+      let placed = false;
+      for (let i = 0; i < cols.length; i++) {
+        const overlaps = cols[i].some(e =>
+          minutesFromTime(evt.start) < minutesFromTime(e.end) &&
+          minutesFromTime(evt.end) > minutesFromTime(e.start)
+        );
+        if (!overlaps) { cols[i].push(evt); layout.set(evt.id, { col: i, total: 0 }); placed = true; break; }
+      }
+      if (!placed) { cols.push([evt]); layout.set(evt.id, { col: cols.length - 1, total: 0 }); }
+    }
+    const total = cols.length;
+    for (const evt of cluster) layout.get(evt.id).total = total;
+    cluster = [];
+    clusterEndMax = 0;
+  }
+
+  for (const evt of sorted) {
+    if (cluster.length && minutesFromTime(evt.start) >= clusterEndMax) flush();
+    cluster.push(evt);
+    clusterEndMax = Math.max(clusterEndMax, minutesFromTime(evt.end));
+  }
+  flush();
+  return layout;
+}
+
+// ============================================================
+// RENDER
+// ============================================================
+function render(opts = {}) {
+  renderTitle();
+  renderMiniCal();
+  renderFilters();
+  renderTeamList();
+  updateViewIndicator();
+
+  const grid = $('#calGrid');
+  if (opts.animate) {
+    grid.classList.remove('view-leaving','view-entering','dir-prev','dir-next');
+    void grid.offsetWidth; // reflow
+    grid.classList.add('view-leaving');
+    setTimeout(() => {
+      grid.classList.remove('view-leaving');
+      if (state.navDir === 1) grid.classList.add('dir-next');
+      else if (state.navDir === -1) grid.classList.add('dir-prev');
+      grid.classList.add('view-entering');
+      doRender();
+      setTimeout(() => {
+        grid.classList.remove('view-entering','dir-prev','dir-next');
+        state.navDir = 0;
+      }, 320);
+    }, 160);
+  } else {
+    doRender();
+  }
+}
+
+function doRender() {
+  if (state.view === 'week') renderWeek();
+  else if (state.view === 'month') renderMonth();
+  else renderDay();
+}
+
+function updateViewIndicator() {
+  const buttons = $$('.view-switcher button');
+  buttons.forEach(b => b.classList.toggle('active', b.dataset.view === state.view));
+  const active = Array.from(buttons).find(b => b.dataset.view === state.view);
+  if (!active) return;
+  const ind = $('#viewIndicator');
+  ind.style.left = active.offsetLeft + 'px';
+  ind.style.width = active.offsetWidth + 'px';
+}
+
+function renderTitle() {
+  const d = state.cursor;
+  const titleEl = $('#calTitle');
+  let txt;
+  if (state.view === 'week') {
+    const ws = startOfWeek(d), we = addDays(ws, 6);
+    if (ws.getMonth() === we.getMonth()) txt = `${MONTHS_FR[ws.getMonth()]} ${ws.getFullYear()}`;
+    else txt = `${MONTHS_FR[ws.getMonth()].slice(0,3)} – ${MONTHS_FR[we.getMonth()].slice(0,3)} ${we.getFullYear()}`;
+  } else if (state.view === 'month') {
+    txt = `${MONTHS_FR[d.getMonth()]} ${d.getFullYear()}`;
+  } else {
+    txt = `${DAYS_FR_LONG[(d.getDay()+6)%7]} ${d.getDate()} ${MONTHS_FR[d.getMonth()]} ${d.getFullYear()}`;
+  }
+  if (titleEl.textContent !== txt) {
+    titleEl.classList.add('fading');
+    setTimeout(() => { titleEl.textContent = txt; titleEl.classList.remove('fading'); }, 130);
+  }
+}
+
+function renderMiniCal() {
+  const d = state.miniCursor;
+  $('#miniCalTitle').textContent = `${MONTHS_FR[d.getMonth()]} ${d.getFullYear()}`;
+  const grid = $('#miniCalGrid');
+  grid.innerHTML = '';
+  MINI_DOW.forEach(x => { const el = document.createElement('div'); el.className = 'mini-cal-dow'; el.textContent = x; grid.appendChild(el); });
+  const firstOfMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+  const start = startOfWeek(firstOfMonth);
+  const weekStart = startOfWeek(state.cursor);
+  for (let i = 0; i < 42; i++) {
+    const day = addDays(start, i);
+    const el = document.createElement('div');
+    el.className = 'mini-cal-day';
+    el.textContent = day.getDate();
+    if (day.getMonth() !== d.getMonth()) el.classList.add('muted');
+    if (sameDay(day, TODAY)) el.classList.add('today');
+    if (state.view === 'week') {
+      if (sameDay(startOfWeek(day), weekStart)) el.classList.add('in-week');
+    }
+    el.addEventListener('click', () => { state.cursor = new Date(day); state.miniCursor = new Date(day); render({animate:true}); });
+    grid.appendChild(el);
+  }
+}
+
+function renderFilters() {
+  const wrap = $('#filtersList'); wrap.innerHTML = '';
+  Object.entries(CATEGORIES).forEach(([key, val]) => {
+    const row = document.createElement('div');
+    row.className = 'filter-row' + (state.filters[key] ? '' : ' disabled');
+    row.innerHTML = `<span class="dot" style="background:${val.dot}"></span><span>${val.label}</span>`;
+    row.addEventListener('click', () => {
+      state.filters[key] = !state.filters[key];
+      renderFilters(); doRender();
+    });
+    wrap.appendChild(row);
+  });
+}
+
+function renderTeamList() {
+  const wrap = $('#teamList'); wrap.innerHTML = '';
+  TEAM.forEach(t => {
+    const row = document.createElement('div');
+    row.className = 'team-row' + (state.team[t.id] ? '' : ' disabled');
+    row.innerHTML = `
+      <div class="team-avatar" style="background:${t.color}">${t.initials}</div>
+      <div class="team-name">${t.name}</div>
+      <svg class="team-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        ${state.team[t.id]
+          ? '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>'
+          : '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>'
+        }
+      </svg>`;
+    row.addEventListener('click', () => {
+      state.team[t.id] = !state.team[t.id];
+      renderTeamList(); doRender();
+      if (state.team[t.id]) toast('info', `Calendrier de ${t.name} chargé.`);
+    });
+    wrap.appendChild(row);
+  });
+}
+
+// ============== WEEK VIEW ==============
+function renderWeek() {
+  const grid = $('#calGrid');
+  const ws = startOfWeek(state.cursor);
+
+  const dayHeads = `
+    <div class="day-headers">
+      <div class="tz-cell">GMT+1</div>
+      ${Array.from({length:7}, (_,i) => {
+        const d = addDays(ws, i);
+        const isToday = sameDay(d, TODAY);
+        return `<div class="day-head${isToday?' today':''}" data-date="${fmtDate(d)}">
+          <div class="dow">${DAYS_FR[i]}</div>
+          <div class="dom">${d.getDate()}</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+
+  const hourLabels = HOURS.map(h => `<div class="hour-label">${pad(h)}:00</div>`).join('');
+  const dayCols = Array.from({length:7}, (_,i) => {
+    const d = addDays(ws, i);
+    const isToday = sameDay(d, TODAY);
+    const isWeekend = i >= 5;
+    const lines = HOURS.map((_,idx) => `<div class="hour-line" style="top:${idx*HOUR_HEIGHT}px"></div>`).join('');
+    return `<div class="day-col${isToday?' today':''}${isWeekend?' weekend':''}" data-date="${fmtDate(d)}" data-day-index="${i}">${lines}</div>`;
+  }).join('');
+
+  grid.innerHTML = `
+    ${dayHeads}
+    <div class="time-grid-wrap">
+      <div class="time-grid" style="grid-template-rows:repeat(${HOURS.length},${HOUR_HEIGHT}px)">
+        <div class="hour-label-col" style="grid-template-rows:repeat(${HOURS.length},${HOUR_HEIGHT}px)">${hourLabels}</div>
+        <div class="day-cols-wrap" style="grid-column:2/-1;grid-template-columns:repeat(7,1fr);grid-row:1/-1">
+          ${dayCols}
+        </div>
+      </div>
+    </div>
+  `;
+
+  const colsWrap = grid.querySelector('.day-cols-wrap');
+
+  // Layout events per day with side-by-side
+  for (let i = 0; i < 7; i++) {
+    const dayDate = addDays(ws, i);
+    const dayEvents = visibleEvents().filter(e => e.date === fmtDate(dayDate));
+    const layout = layoutDayEvents(dayEvents);
+    const col = colsWrap.querySelector(`.day-col[data-day-index="${i}"]`);
+    dayEvents.forEach(evt => {
+      const lay = layout.get(evt.id);
+      col.appendChild(buildEventEl(evt, lay));
+    });
+  }
+
+  attachWeekInteractions(colsWrap);
+
+  // Day header click
+  grid.querySelectorAll('.day-head').forEach(h => {
+    h.addEventListener('click', () => {
+      state.cursor = parseDate(h.dataset.date); state.view = 'day'; render({animate:true});
+    });
+  });
+
+  // Now indicator
+  const todayCol = colsWrap.querySelector('.day-col.today');
+  if (todayCol) {
+    const now = new Date();
+    const minutes = (now.getHours()*60 + now.getMinutes()) - START_HOUR*60;
+    if (minutes >= 0 && minutes <= (END_HOUR-START_HOUR)*60) {
+      const ind = document.createElement('div');
+      ind.className = 'now-indicator';
+      ind.style.top = (minutes/60*HOUR_HEIGHT) + 'px';
+      todayCol.appendChild(ind);
+    }
+  }
+}
+
+function attachWeekInteractions(colsWrap) {
+  colsWrap.querySelectorAll('.day-col').forEach(col => {
+    col.addEventListener('mousedown', e => handleColMousedown(e, col));
+    col.addEventListener('touchstart', e => handleColTouch(e, col), {passive:false});
+  });
+}
+
+function handleColMousedown(e, col) {
+  if (e.target.closest('.event')) return;
+  if (e.button !== 0) return;
+  const rect = col.getBoundingClientRect();
+  const startY = e.clientY - rect.top;
+  const startMin = Math.max(0, Math.round(startY / HOUR_HEIGHT * 4) / 4 * 60);
+  const dragData = { startMin, currentMin: startMin + 30 };
+  const sel = document.createElement('div');
+  sel.className = 'drag-selection';
+  sel.style.top = (startMin/60*HOUR_HEIGHT) + 'px';
+  sel.style.height = (HOUR_HEIGHT/2) + 'px';
+  col.appendChild(sel);
+  const onMove = ev => {
+    const r2 = col.getBoundingClientRect();
+    const y = ev.clientY - r2.top;
+    const m = Math.round(y / HOUR_HEIGHT * 4) / 4 * 60;
+    dragData.currentMin = Math.max(dragData.startMin + 15, m);
+    sel.style.height = ((dragData.currentMin - dragData.startMin)/60*HOUR_HEIGHT) + 'px';
+  };
+  const onUp = () => {
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onUp);
+    sel.remove();
+    openEventModal(null, {
+      date: col.dataset.date,
+      start: timeFromMinutes(START_HOUR*60 + dragData.startMin),
+      end: timeFromMinutes(START_HOUR*60 + dragData.currentMin),
+    });
+  };
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onUp);
+}
+
+function handleColTouch(e, col) {
+  if (e.target.closest('.event')) return;
+  // simple tap → open modal at hour
+  const t = e.touches[0];
+  const rect = col.getBoundingClientRect();
+  const y = t.clientY - rect.top;
+  const startMin = Math.max(0, Math.floor(y / HOUR_HEIGHT) * 60);
+  // Don't open immediately - require longpress
+  let opened = false;
+  const timer = setTimeout(() => {
+    opened = true;
+    openEventModal(null, {
+      date: col.dataset.date,
+      start: timeFromMinutes(START_HOUR*60 + startMin),
+      end: timeFromMinutes(START_HOUR*60 + startMin + 60),
+    });
+  }, 450);
+  const cancel = () => { clearTimeout(timer); col.removeEventListener('touchend', cancel); col.removeEventListener('touchmove', cancel); };
+  col.addEventListener('touchend', cancel);
+  col.addEventListener('touchmove', cancel);
+}
+
+function buildEventEl(evt, layout) {
+  const startM = minutesFromTime(evt.start) - START_HOUR*60;
+  const endM = minutesFromTime(evt.end) - START_HOUR*60;
+  const duration = Math.max(15, endM - startM);
+  const el = document.createElement('div');
+  const isTeam = evt.owner !== 'me';
+  el.className = `event color-${evt.color}${isTeam?' is-team':''}`;
+  el.dataset.eventId = evt.id;
+  el.style.top = (startM/60*HOUR_HEIGHT) + 'px';
+  el.style.height = (duration/60*HOUR_HEIGHT - 2) + 'px';
+
+  // Side-by-side positioning
+  const total = layout?.total || 1;
+  const col = layout?.col || 0;
+  const gap = 2;
+  const widthPct = 100 / total;
+  el.style.left = `calc(${col * widthPct}% + ${col === 0 ? 4 : gap/2}px)`;
+  el.style.width = `calc(${widthPct}% - ${col === 0 ? 4 + gap/2 : col === total-1 ? 4 + gap/2 : gap}px)`;
+
+  const lock = '<span class="event-lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>';
+  const owner = getOwner(evt);
+  const ownerBadge = owner ? `<div class="event-team-avatar" style="background:${owner.color}">${owner.initials}</div>` : '';
+  el.innerHTML = `
+    ${ownerBadge}
+    <div class="event-time">${!isTeam ? lock : ''}${evt.start} - ${evt.end}</div>
+    <div class="event-title">${escapeHtml(evt.title)}</div>
+    ${!isTeam ? '<div class="event-resize-handle"></div>' : ''}
+  `;
+  if (isTeam) {
+    el.addEventListener('click', () => openTeamEventInfo(evt));
+  } else {
+    attachEventListeners(el, evt);
+  }
+  return el;
+}
+
+function attachEventListeners(el, evt) {
+  el.addEventListener('click', e => {
+    if (el.classList.contains('was-dragged')) { el.classList.remove('was-dragged'); return; }
+    if (e.target.closest('.event-resize-handle')) return;
+    openEventModal(evt.id);
+  });
+  el.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    showContextMenu(e.clientX, e.clientY, evt.id);
+  });
+  el.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    if (e.target.closest('.event-resize-handle')) { startResize(e, el, evt); return; }
+    startDrag(e, el, evt);
+  });
+}
+
+function startDrag(startE, el, evt) {
+  const colsWrap = el.closest('.day-cols-wrap');
+  if (!colsWrap) return;
+  const cols = Array.from(colsWrap.querySelectorAll('.day-col'));
+  const colWidth = cols[0].getBoundingClientRect().width;
+  const initialDayIndex = cols.findIndex(c => c.dataset.date === evt.date);
+  let moved = false;
+  let currentDateIndex = initialDayIndex;
+  let currentTopMin = (minutesFromTime(evt.start) - START_HOUR*60);
+  // Save original layout positioning to restore visually during drag
+  const origLeft = el.style.left;
+  const origWidth = el.style.width;
+
+  const onMove = e => {
+    const dx = e.clientX - startE.clientX;
+    const dy = e.clientY - startE.clientY;
+    if (!moved && Math.abs(dx) + Math.abs(dy) > 4) {
+      moved = true; el.classList.add('dragging','was-dragged');
+      // While dragging, occupy full column width for visibility
+      el.style.left = '4px';
+      el.style.width = 'calc(100% - 8px)';
+    }
+    if (!moved) return;
+    const colShift = Math.round(dx / colWidth);
+    currentDateIndex = Math.max(0, Math.min(6, initialDayIndex + colShift));
+    const newCol = cols[currentDateIndex];
+    if (newCol !== el.parentElement) newCol.appendChild(el);
+    const baseMin = minutesFromTime(evt.start) - START_HOUR*60;
+    const newMin = Math.max(0, Math.min((END_HOUR-START_HOUR)*60 - 15, baseMin + Math.round(dy / HOUR_HEIGHT * 4) / 4 * 60));
+    el.style.top = (newMin/60*HOUR_HEIGHT) + 'px';
+    currentTopMin = newMin;
+  };
+  const onUp = () => {
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onUp);
+    el.classList.remove('dragging');
+    if (!moved) { el.style.left = origLeft; el.style.width = origWidth; return; }
+    const newDate = cols[currentDateIndex].dataset.date;
+    const dur = minutesFromTime(evt.end) - minutesFromTime(evt.start);
+    const newStartMin = currentTopMin + START_HOUR*60;
+    const newEndMin = newStartMin + dur;
+    const oldDate = evt.date, oldStart = evt.start;
+    evt.date = newDate;
+    evt.start = timeFromMinutes(newStartMin);
+    evt.end = timeFromMinutes(newEndMin);
+    addAudit('edit', `Vous avez déplacé "${evt.title}" : ${oldDate} ${oldStart} → ${newDate} ${evt.start}.`);
+    toast('success', `Événement déplacé · changements chiffrés.`);
+    doRender();
+  };
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onUp);
+}
+
+function startResize(startE, el, evt) {
+  startE.preventDefault(); startE.stopPropagation();
+  const initialHeight = el.getBoundingClientRect().height;
+  const onMove = e => {
+    const dy = e.clientY - startE.clientY;
+    const newH = Math.max(15/60*HOUR_HEIGHT, initialHeight + dy);
+    el.style.height = newH + 'px';
+  };
+  const onUp = () => {
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onUp);
+    const newH = parseFloat(el.style.height);
+    const newDuration = Math.round(newH / HOUR_HEIGHT * 4) / 4 * 60;
+    const startMin = minutesFromTime(evt.start);
+    const newEndMin = Math.min((END_HOUR)*60, startMin + Math.max(15, newDuration));
+    const oldEnd = evt.end;
+    evt.end = timeFromMinutes(newEndMin);
+    addAudit('edit', `Durée modifiée pour "${evt.title}" : fin ${oldEnd} → ${evt.end}.`);
+    toast('info', `Durée mise à jour.`);
+    doRender();
+  };
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onUp);
+}
+
+// ============== MONTH VIEW ==============
+function renderMonth() {
+  const d = state.cursor;
+  const grid = $('#calGrid');
+  const firstOfMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+  const start = startOfWeek(firstOfMonth);
+  let html = '<div class="month-grid">';
+  DAYS_FR.forEach(x => html += `<div class="month-dow">${x}</div>`);
+  for (let i = 0; i < 42; i++) {
+    const day = addDays(start, i);
+    const isToday = sameDay(day, TODAY);
+    const isMuted = day.getMonth() !== d.getMonth();
+    const dow = (day.getDay()+6)%7;
+    const isWeekend = dow >= 5;
+    const dayEvents = visibleEvents().filter(e => e.date === fmtDate(day)).sort((a,b) => a.start.localeCompare(b.start));
+    const eventsHtml = dayEvents.slice(0,3).map(e => {
+      const isTeam = e.owner !== 'me';
+      const owner = getOwner(e);
+      return `<div class="month-event color-${e.color}${isTeam?' is-team':''}" data-event-id="${e.id}" style="background:var(--evt-${e.color}-bg);color:var(--evt-${e.color}-tx)">${owner ? `<span style="opacity:0.7">${owner.initials} · </span>`:''}${e.start} ${escapeHtml(e.title)}</div>`;
+    }).join('');
+    const more = dayEvents.length > 3 ? `<div class="month-more">+${dayEvents.length-3} autres</div>` : '';
+    const cls = ['month-cell'];
+    if (isToday) cls.push('today-cell');
+    if (isMuted) cls.push('muted');
+    else if (isWeekend) cls.push('weekend');
+    html += `<div class="${cls.join(' ')}" data-date="${fmtDate(day)}">
+      <div class="month-num-wrap"><span class="month-num">${day.getDate()}</span></div>
+      <div class="month-events">${eventsHtml}${more}</div>
+    </div>`;
+  }
+  html += '</div>';
+  grid.innerHTML = html;
+  grid.querySelectorAll('.month-cell').forEach(c => {
+    c.addEventListener('click', e => {
+      const evtEl = e.target.closest('.month-event');
+      if (evtEl) {
+        const ev = state.events.find(x => x.id === evtEl.dataset.eventId);
+        if (ev && ev.owner !== 'me') openTeamEventInfo(ev);
+        else openEventModal(evtEl.dataset.eventId);
+        return;
+      }
+      openEventModal(null, { date: c.dataset.date, start: '09:00', end: '10:00' });
+    });
+    c.addEventListener('dblclick', () => {
+      state.cursor = parseDate(c.dataset.date); state.view = 'day'; render({animate:true});
+    });
+  });
+}
+
+// ============== DAY VIEW ==============
+function renderDay() {
+  const d = state.cursor;
+  const grid = $('#calGrid');
+  const isToday = sameDay(d, TODAY);
+  grid.innerHTML = `
+    <div class="day-headers day-view">
+      <div class="tz-cell">GMT+1</div>
+      <div class="day-head${isToday?' today':''}">
+        <div class="dow">${DAYS_FR[(d.getDay()+6)%7]}</div>
+        <div class="dom">${d.getDate()}</div>
+      </div>
+    </div>
+    <div class="time-grid-wrap">
+      <div class="time-grid day-view" style="grid-template-rows:repeat(${HOURS.length},${HOUR_HEIGHT}px)">
+        <div class="hour-label-col" style="grid-template-rows:repeat(${HOURS.length},${HOUR_HEIGHT}px)">
+          ${HOURS.map(h => `<div class="hour-label">${pad(h)}:00</div>`).join('')}
+        </div>
+        <div class="day-cols-wrap" style="grid-column:2;grid-row:1/-1;grid-template-columns:1fr">
+          <div class="day-col${isToday?' today':''}" data-date="${fmtDate(d)}" data-day-index="0">
+            ${HOURS.map((_,idx) => `<div class="hour-line" style="top:${idx*HOUR_HEIGHT}px"></div>`).join('')}
+          </div>
+        </div>
+      </div>
+    </div>`;
+  const col = grid.querySelector('.day-col');
+  const dayEvents = visibleEvents().filter(e => e.date === fmtDate(d));
+  const layout = layoutDayEvents(dayEvents);
+  dayEvents.forEach(evt => col.appendChild(buildEventEl(evt, layout.get(evt.id))));
+
+  col.addEventListener('mousedown', e => handleColMousedown(e, col));
+}
+
+// ============== TEAM EVENT INFO ==============
+function openTeamEventInfo(evt) {
+  const owner = getOwner(evt);
+  if (!owner) return;
+  const d = parseDate(evt.date);
+  $('#teamEventBody').innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+      <div class="team-avatar" style="width:40px;height:40px;font-size:14px;background:${owner.color}">${owner.initials}</div>
+      <div>
+        <div style="font-weight:600;font-size:14px">${owner.name}</div>
+        <div style="font-size:12px;color:var(--text-muted)">${owner.role}</div>
+      </div>
+    </div>
+    <div class="field" style="margin-bottom:6px">
+      <div class="field-label">Statut</div>
+      <div style="font-size:13px;font-weight:500">⏱ Occupé</div>
+    </div>
+    <div class="field" style="margin-bottom:6px">
+      <div class="field-label">Quand</div>
+      <div style="font-size:13px">${DAYS_FR_LONG[(d.getDay()+6)%7]} ${d.getDate()} ${MONTHS_FR[d.getMonth()].toLowerCase()} · ${evt.start} – ${evt.end}</div>
+    </div>
+    <div style="padding:10px 12px;background:var(--bg);border-radius:8px;font-size:12px;color:var(--text-secondary);margin-top:8px">
+      <span style="font-weight:600">🔒 Détails masqués</span><br/>
+      Le contenu de cet événement est chiffré. Vous voyez uniquement la disponibilité de ${owner.name.split(' ')[0]}.
+    </div>`;
+  $('#teamProposeBtn').onclick = () => {
+    closeModal('#teamEventModal');
+    // Find first free 1h slot that day for current user, default 09:00
+    openEventModal(null, { date: evt.date, start: '15:00', end: '16:00' });
+    setTimeout(() => {
+      const inv = $('#evtInviteeMail');
+      inv.value = owner.name.toLowerCase().replace(' ','.') + '@divprotocol.com';
+      $('#evtAddInvitee').click();
+      $('#evtTitle').value = 'RDV avec ' + owner.name;
+      $('#evtTitle').focus();
+    }, 100);
+  };
+  $('#teamEventModal').classList.add('open');
+}
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+function navigate(dir) {
+  state.navDir = dir;
+  if (state.view === 'week') state.cursor = addDays(state.cursor, dir*7);
+  else if (state.view === 'month') state.cursor = new Date(state.cursor.getFullYear(), state.cursor.getMonth()+dir, 1);
+  else state.cursor = addDays(state.cursor, dir);
+  state.miniCursor = new Date(state.cursor);
+  render({animate:true});
+}
+$('#prevBtn').addEventListener('click', () => navigate(-1));
+$('#nextBtn').addEventListener('click', () => navigate(1));
+$('#todayBtn').addEventListener('click', () => {
+  state.cursor = new Date(TODAY); state.miniCursor = new Date(TODAY);
+  $('#todayBtn').classList.add('pulsing');
+  setTimeout(() => $('#todayBtn').classList.remove('pulsing'), 600);
+  render({animate:true});
+});
+$('#miniPrev').addEventListener('click', () => { state.miniCursor = new Date(state.miniCursor.getFullYear(), state.miniCursor.getMonth()-1, 1); renderMiniCal(); });
+$('#miniNext').addEventListener('click', () => { state.miniCursor = new Date(state.miniCursor.getFullYear(), state.miniCursor.getMonth()+1, 1); renderMiniCal(); });
+$$('.view-switcher button').forEach(b => b.addEventListener('click', () => {
+  if (state.view === b.dataset.view) return;
+  state.prevView = state.view;
+  state.view = b.dataset.view;
+  render({animate:true});
+}));
+
+// ============================================================
+// EVENT MODAL
+// ============================================================
+function buildCategoryGrid() {
+  const wrap = $('#evtCategoryGrid');
+  wrap.innerHTML = '';
+  Object.entries(CATEGORIES).forEach(([key, val]) => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'category-card';
+    card.dataset.color = key;
+    card.innerHTML = `
+      <span class="cat-dot" style="background:${val.dot}"></span>
+      <div class="cat-info">
+        <div class="cat-label">${val.label}</div>
+        <div class="cat-desc">${val.desc}</div>
+      </div>
+      <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+    `;
+    card.addEventListener('click', () => {
+      state.draftEvent.color = key;
+      $$('#evtCategoryGrid .category-card').forEach(c => c.classList.toggle('selected', c.dataset.color === key));
+    });
+    wrap.appendChild(card);
+  });
+}
+buildCategoryGrid();
+
+function openEventModal(eventId, prefill = null) {
+  const isNew = !eventId;
+  const evt = isNew
+    ? { title:'', date: prefill?.date || fmtDate(state.cursor), start: prefill?.start || '09:00', end: prefill?.end || '10:00', color:'purple', recurrence:'none', privacy:'internal', location:'', description:'', reminders:[15], invitees:[], secureLink:'', owner:'me' }
+    : { ...state.events.find(e => e.id === eventId) };
+  state.draftEvent = evt;
+  state.selectedEventId = eventId;
+
+  $('#eventModalTitle').textContent = isNew ? 'Nouvel événement' : 'Modifier l\'événement';
+  $('#evtTitle').value = evt.title;
+  $('#evtDate').value = evt.date;
+  $('#evtStart').value = evt.start;
+  $('#evtEnd').value = evt.end;
+  $('#evtRecurrence').value = evt.recurrence || 'none';
+  $('#evtPrivacy').value = evt.privacy || 'internal';
+  $('#evtLocation').value = evt.location || '';
+  $('#evtDescription').value = evt.description || '';
+  $$('#evtCategoryGrid .category-card').forEach(c => c.classList.toggle('selected', c.dataset.color === evt.color));
+  renderReminders();
+  renderInvitees();
+  $('#evtSecureLink').textContent = evt.secureLink || 'Aucun lien généré';
+  $('#evtDeleteBtn').style.display = isNew ? 'none' : 'inline-flex';
+  $('#eventModal').classList.add('open');
+  setTimeout(() => $('#evtTitle').focus(), 50);
+}
+
+function renderReminders() {
+  const wrap = $('#evtReminders'); wrap.innerHTML = '';
+  if (!state.draftEvent.reminders.length) { wrap.innerHTML = '<div style="font-size:12px;color:var(--text-muted)">Aucun rappel</div>'; return; }
+  state.draftEvent.reminders.forEach((m, i) => {
+    const lbl = m < 60 ? `${m} min avant` : m < 1440 ? `${m/60} h avant` : `${m/1440} j avant`;
+    const chip = document.createElement('div');
+    chip.className = 'reminder-chip';
+    chip.innerHTML = `🔔 ${lbl} <button data-i="${i}">×</button>`;
+    chip.querySelector('button').addEventListener('click', () => { state.draftEvent.reminders.splice(i, 1); renderReminders(); });
+    wrap.appendChild(chip);
+  });
+}
+$('#evtAddReminder').addEventListener('click', () => {
+  const v = parseInt($('#evtReminderSelect').value);
+  if (!state.draftEvent.reminders.includes(v)) state.draftEvent.reminders.push(v);
+  renderReminders();
+});
+
+function renderInvitees() {
+  const wrap = $('#evtInvitees'); wrap.innerHTML = '';
+  if (!state.draftEvent.invitees.length) { wrap.innerHTML = '<div style="font-size:12px;color:var(--text-muted)">Aucun invité</div>'; return; }
+  state.draftEvent.invitees.forEach((inv, i) => {
+    const row = document.createElement('div'); row.className = 'invitee';
+    row.innerHTML = `
+      <div class="invitee-mini-avatar">${inv.email.slice(0,2).toUpperCase()}</div>
+      <div class="invitee-mail">${escapeHtml(inv.email)}</div>
+      <div class="invitee-status ${inv.status}">${inv.status === 'accepted' ? '✓ Accepté' : inv.status === 'declined' ? '✗ Refusé' : '⋯ En attente'}</div>
+      <select style="font-size:11px;padding:3px 6px;border:1px solid var(--border);border-radius:6px;background:var(--surface)">
+        <option value="read"${inv.permission==='read'?' selected':''}>Lecture</option>
+        <option value="edit"${inv.permission==='edit'?' selected':''}>Édition</option>
+      </select>
+      <button class="invitee-remove" data-i="${i}">×</button>`;
+    row.querySelector('select').addEventListener('change', e => inv.permission = e.target.value);
+    row.querySelector('.invitee-remove').addEventListener('click', () => { state.draftEvent.invitees.splice(i, 1); renderInvitees(); });
+    wrap.appendChild(row);
+  });
+}
+$('#evtAddInvitee').addEventListener('click', () => {
+  const mail = $('#evtInviteeMail').value.trim();
+  if (!mail || !mail.includes('@')) { toast('error', 'Email invalide.'); return; }
+  state.draftEvent.invitees.push({ email: mail, permission: $('#evtInviteePerm').value, status: 'pending' });
+  $('#evtInviteeMail').value = '';
+  renderInvitees();
+});
+$('#evtInviteeMail').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#evtAddInvitee').click(); } });
+$('#evtGenLink').addEventListener('click', () => {
+  const tok = Array.from({length:24}, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random()*31)]).join('');
+  state.draftEvent.secureLink = `https://share.divprotocol.com/e/${tok}`;
+  $('#evtSecureLink').textContent = state.draftEvent.secureLink;
+  toast('success', 'Lien chiffré généré (expire dans 7 jours).');
+});
+
+$('#evtSaveBtn').addEventListener('click', () => {
+  const evt = state.draftEvent;
+  evt.title = $('#evtTitle').value.trim() || '(Sans titre)';
+  evt.date = $('#evtDate').value;
+  evt.start = $('#evtStart').value;
+  evt.end = $('#evtEnd').value;
+  evt.recurrence = $('#evtRecurrence').value;
+  evt.privacy = $('#evtPrivacy').value;
+  evt.location = $('#evtLocation').value;
+  evt.description = $('#evtDescription').value;
+  if (!evt.start || !evt.end || !evt.date) { toast('error', 'Date et heures obligatoires.'); return; }
+  if (minutesFromTime(evt.end) <= minutesFromTime(evt.start)) { toast('error', 'L\'heure de fin doit être après le début.'); return; }
+  if (state.selectedEventId) {
+    const existing = state.events.find(e => e.id === state.selectedEventId);
+    Object.assign(existing, evt);
+    addAudit('edit', `Vous avez modifié "${evt.title}".`);
+    toast('success', 'Événement mis à jour · chiffré localement.');
+  } else {
+    evt.id = uid();
+    evt.owner = 'me';
+    state.events.push(evt);
+    addAudit('create', `Vous avez créé "${evt.title}" (${evt.date} ${evt.start}).`);
+    toast('success', 'Événement créé · chiffré E2E.');
+    if (evt.recurrence !== 'none') addAudit('edit', `Récurrence "${evt.recurrence}" appliquée à "${evt.title}".`);
+  }
+  closeModal('#eventModal');
+  doRender();
+});
+$('#evtDeleteBtn').addEventListener('click', () => {
+  if (!state.selectedEventId) return;
+  const evt = state.events.find(e => e.id === state.selectedEventId);
+  if (!confirm(`Supprimer définitivement "${evt.title}" ?\n\nLe chiffrement E2E garantit qu'aucune copie ne sera lisible côté serveur.`)) return;
+  state.events = state.events.filter(e => e.id !== state.selectedEventId);
+  addAudit('delete', `Vous avez supprimé "${evt.title}" (suppression sécurisée · shred).`);
+  toast('info', 'Événement supprimé · effacement sécurisé.');
+  closeModal('#eventModal');
+  doRender();
+});
+
+// ============================================================
+// MODALS / POPOVERS
+// ============================================================
+function closeModal(sel) { $(sel).classList.remove('open'); }
+$$('[data-close-modal]').forEach(b => b.addEventListener('click', e => closeModal('#' + e.target.closest('.modal-overlay').id)));
+$$('.modal-overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) closeModal('#' + o.id); }));
+
+$('#newEventBtn').addEventListener('click', () => openEventModal(null));
+
+function togglePopover(id) {
+  const wasOpen = $(id).classList.contains('open');
+  $$('.popover').forEach(p => p.classList.remove('open'));
+  if (!wasOpen) $(id).classList.add('open');
+}
+$('#notifBtn').addEventListener('click', e => { e.stopPropagation(); togglePopover('#notifPopover'); });
+$('#appsBtn').addEventListener('click', e => { e.stopPropagation(); togglePopover('#appsPopover'); });
+document.addEventListener('click', e => {
+  if (!e.target.closest('.popover') && !e.target.closest('#notifBtn') && !e.target.closest('#appsBtn')) {
+    $$('.popover').forEach(p => p.classList.remove('open'));
+  }
+});
+$$('[data-close-popover]').forEach(b => b.addEventListener('click', e => e.target.closest('.popover').classList.remove('open')));
+
+function renderNotifs() {
+  const wrap = $('#notifList'); wrap.innerHTML = '';
+  if (!state.notifications.length) { wrap.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-muted);font-size:13px">Aucune notification</div>'; return; }
+  state.notifications.forEach(n => {
+    const el = document.createElement('div'); el.className = 'notif';
+    el.innerHTML = `<div class="notif-dot${n.read?' read':''}"></div><div class="notif-content"><div class="notif-text">${escapeHtml(n.text)}</div><div class="notif-time">${n.time}</div></div>`;
+    el.addEventListener('click', () => { n.read = true; renderNotifs(); updateNotifBadge(); });
+    wrap.appendChild(el);
+  });
+}
+function updateNotifBadge() {
+  const has = state.notifications.some(n => !n.read);
+  $('#notifBtn .badge-dot').style.display = has ? 'block' : 'none';
+}
+renderNotifs(); updateNotifBadge();
+
+function addAudit(type, text) { state.audit.unshift({ icon: type, text, time: 'à l\'instant' }); }
+function openAudit() {
+  const wrap = $('#auditList'); wrap.innerHTML = '';
+  state.audit.forEach(a => {
+    const icons = {
+      create: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+      edit: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>',
+      delete: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L5 6"/></svg>',
+      view: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+      share: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>',
+    };
+    const el = document.createElement('div'); el.className = 'audit-item';
+    el.innerHTML = `<div class="audit-icon-wrap">${icons[a.icon] || icons.view}</div><div><div class="audit-text">${escapeHtml(a.text)}</div><div class="audit-time">${a.time}</div></div>`;
+    wrap.appendChild(el);
+  });
+  $('#auditModal').classList.add('open');
+}
+$('#auditBtn').addEventListener('click', openAudit);
+$('#settingsBtn').addEventListener('click', () => $('#settingsModal').classList.add('open'));
+$('#supportBtn').addEventListener('click', () => toast('info', 'Support DIV : support@divprotocol.com'));
+$('#setSaveBtn').addEventListener('click', () => { closeModal('#settingsModal'); toast('success', 'Paramètres enregistrés.'); });
+
+// ============================================================
+// SEARCH
+// ============================================================
+const searchInput = $('#searchInput'), searchResults = $('#searchResults');
+searchInput.addEventListener('input', () => {
+  const q = searchInput.value.trim().toLowerCase();
+  if (!q) { searchResults.classList.remove('open'); return; }
+  const matches = state.events.filter(e => e.owner === 'me').filter(e =>
+    e.title.toLowerCase().includes(q) ||
+    (e.location||'').toLowerCase().includes(q) ||
+    (e.description||'').toLowerCase().includes(q)
+  );
+  if (!matches.length) {
+    searchResults.innerHTML = '<div class="search-empty">Aucun résultat dans vos événements chiffrés.</div>';
+  } else {
+    searchResults.innerHTML = matches.map(m => {
+      const d = parseDate(m.date);
+      return `<div class="search-result" data-id="${m.id}">
+        <div class="search-result-dot" style="background:var(--evt-${m.color}-tx)"></div>
+        <div class="search-result-info">
+          <div class="search-result-title">${escapeHtml(m.title)}</div>
+          <div class="search-result-meta">${DAYS_FR_LONG[(d.getDay()+6)%7]} ${d.getDate()} ${MONTHS_FR[d.getMonth()].toLowerCase()} · ${m.start}-${m.end}</div>
+        </div>
+      </div>`;
+    }).join('');
+    searchResults.querySelectorAll('.search-result').forEach(r => r.addEventListener('click', () => {
+      const evt = state.events.find(e => e.id === r.dataset.id);
+      state.cursor = parseDate(evt.date); state.view = 'week';
+      searchInput.value = ''; searchResults.classList.remove('open');
+      render({animate:true});
+      setTimeout(() => openEventModal(evt.id), 350);
+    }));
+  }
+  searchResults.classList.add('open');
+});
+searchInput.addEventListener('blur', () => setTimeout(() => searchResults.classList.remove('open'), 150));
+
+// ============================================================
+// CONTEXT MENU
+// ============================================================
+const ctx = $('#contextMenu');
+let ctxTargetId = null;
+function showContextMenu(x, y, evtId) {
+  ctxTargetId = evtId;
+  // adjust to keep within viewport
+  ctx.style.left = Math.min(x, window.innerWidth - 200) + 'px';
+  ctx.style.top = Math.min(y, window.innerHeight - 220) + 'px';
+  ctx.classList.add('open');
+}
+document.addEventListener('click', e => { if (!e.target.closest('.context-menu')) ctx.classList.remove('open'); });
+$('#ctxEdit').addEventListener('click', () => { ctx.classList.remove('open'); openEventModal(ctxTargetId); });
+$('#ctxDuplicate').addEventListener('click', () => {
+  ctx.classList.remove('open');
+  const orig = state.events.find(e => e.id === ctxTargetId);
+  if (!orig) return;
+  const copy = { ...orig, id: uid(), title: orig.title + ' (copie)' };
+  state.events.push(copy);
+  addAudit('create', `Vous avez dupliqué "${orig.title}".`);
+  toast('success', 'Événement dupliqué.');
+  doRender();
+});
+$('#ctxLink').addEventListener('click', () => {
+  ctx.classList.remove('open');
+  const tok = Array.from({length:24}, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random()*31)]).join('');
+  const link = `https://share.divprotocol.com/e/${tok}`;
+  const orig = state.events.find(e => e.id === ctxTargetId);
+  navigator.clipboard?.writeText(link).catch(()=>{});
+  addAudit('share', `Lien chiffré copié pour "${orig?.title || 'événement'}".`);
+  toast('success', `Lien chiffré copié.`);
+});
+$('#ctxDelete').addEventListener('click', () => {
+  ctx.classList.remove('open');
+  const evt = state.events.find(e => e.id === ctxTargetId);
+  if (!evt) return;
+  if (!confirm(`Supprimer "${evt.title}" ?`)) return;
+  state.events = state.events.filter(e => e.id !== ctxTargetId);
+  addAudit('delete', `Vous avez supprimé "${evt.title}".`);
+  toast('info', 'Événement supprimé.');
+  doRender();
+});
+
+// ============================================================
+// SIDEBAR / MOBILE
+// ============================================================
+$('#sidebarToggle').addEventListener('click', () => $('#app').classList.toggle('sidebar-collapsed'));
+$('#mobileMenuBtn').addEventListener('click', () => {
+  $('#sidebar').classList.add('open');
+  $('#sidebarBackdrop').classList.add('visible');
+});
+$('#sidebarBackdrop').addEventListener('click', () => {
+  $('#sidebar').classList.remove('open');
+  $('#sidebarBackdrop').classList.remove('visible');
+});
+
+// ============================================================
+// TOOLTIP
+// ============================================================
+const tooltip = $('#tooltip');
+function bindTooltips() {
+  document.querySelectorAll('[data-tip]').forEach(el => {
+    el.addEventListener('mouseenter', () => {
+      tooltip.textContent = el.dataset.tip;
+      const r = el.getBoundingClientRect();
+      tooltip.style.left = Math.max(8, Math.min(window.innerWidth - 260, r.left + r.width/2 - 110)) + 'px';
+      tooltip.style.top = (r.bottom + 8) + 'px';
+      tooltip.classList.add('visible');
+    });
+    el.addEventListener('mouseleave', () => tooltip.classList.remove('visible'));
+  });
+}
+bindTooltips();
+
+// ============================================================
+// TOASTS
+// ============================================================
+function toast(type, msg) {
+  const el = document.createElement('div'); el.className = 'toast ' + type;
+  const icon = type === 'success' ? '✓' : type === 'error' ? '⚠' : 'ℹ';
+  el.innerHTML = `<span style="font-weight:700;color:var(--${type==='success'?'success':type==='error'?'danger':'primary-text'})">${icon}</span><span>${escapeHtml(msg)}</span>`;
+  $('#toasts').appendChild(el);
+  setTimeout(() => { el.classList.add('removing'); setTimeout(() => el.remove(), 200); }, 3500);
+}
+
+// ============================================================
+// KEYBOARD SHORTCUTS
+// ============================================================
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); searchInput.focus(); searchInput.select(); }
+  if (e.key === 'Escape') {
+    $$('.modal-overlay.open').forEach(o => o.classList.remove('open'));
+    $$('.popover.open').forEach(p => p.classList.remove('open'));
+    ctx.classList.remove('open');
+  }
+  if (e.target.matches('input, textarea, select')) return;
+  if (e.key.toLowerCase() === 'n') openEventModal(null);
+  if (e.key.toLowerCase() === 't') { state.cursor = new Date(TODAY); state.miniCursor = new Date(TODAY); render({animate:true}); }
+  if (e.key === 'ArrowLeft') navigate(-1);
+  if (e.key === 'ArrowRight') navigate(1);
+  if (e.key === '1') { state.view = 'month'; render({animate:true}); }
+  if (e.key === '2') { state.view = 'week'; render({animate:true}); }
+  if (e.key === '3') { state.view = 'day'; render({animate:true}); }
+});
+
+// ============================================================
+// INIT
+// ============================================================
+window.addEventListener('resize', () => updateViewIndicator());
+render();
+</script>
+</body>
+</html>
